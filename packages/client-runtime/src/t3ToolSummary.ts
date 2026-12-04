@@ -2524,6 +2524,34 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "paper-status":
+      label = done
+        ? resolve(msg("Checked the paper build"))
+        : resolve(msg("Tried to check the paper build"));
+      break;
+    case "paper-propose": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Proposed ${{ count }} paper edit`,
+                other: part`Proposed ${{ count }} paper edits`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to propose ${{ count }} paper edit`,
+                other: part`Tried to propose ${{ count }} paper edits`,
+              },
+            )}`,
+          );
+      break;
+    }
   }
   return { label, failedCount };
 }

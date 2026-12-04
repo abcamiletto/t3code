@@ -69,6 +69,7 @@ import {
   RunId,
   type ThreadId,
   type TurnItemId,
+  type PaperProposalReference,
 } from "@t3tools/contracts";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/shell";
 import type { ThreadHistoryGapSeam } from "@t3tools/client-runtime/state/threads";
@@ -95,7 +96,12 @@ export function timelineEntryRunId(entry: TimelineEntry): RunId | null {
   if (entry.kind === "proposed-plan") {
     return entry.proposedPlan.runId;
   }
-  if (entry.kind === "html-render" || entry.kind === "mcp-app" || entry.kind === "sent-message") {
+  if (
+    entry.kind === "html-render" ||
+    entry.kind === "mcp-app" ||
+    entry.kind === "sent-message" ||
+    entry.kind === "paper-proposal"
+  ) {
     return entry.runId;
   }
   return entry.kind === "work" ? (entry.entry.runId ?? null) : null;
@@ -710,6 +716,12 @@ type MessagesTimelineRowContent =
       text: string;
     }
   | {
+      kind: "paper-proposal";
+      id: string;
+      createdAt: string;
+      paperProposal: PaperProposalReference;
+    }
+  | {
       kind: "mcp-app";
       id: string;
       createdAt: string;
@@ -891,6 +903,7 @@ function deriveSupersededAttemptFolds(
       (entry.kind === "message" && entry.message.role === "user") ||
       (entry.kind === "event" && entry.projectedItem.item.type === "handoff") ||
       entry.kind === "html-render" ||
+      entry.kind === "paper-proposal" ||
       entry.kind === "mcp-app" ||
       entry.kind === "sent-message" ||
       timelineEntryIsPersistentResourceCard(entry) ||
@@ -2377,6 +2390,16 @@ export function deriveMessagesTimelineRows(
       continue;
     }
 
+    if (timelineEntry.kind === "paper-proposal") {
+      nextRows.push({
+        kind: "paper-proposal",
+        id: timelineEntry.id,
+        createdAt: timelineEntry.createdAt,
+        paperProposal: timelineEntry.paperProposal,
+      });
+      continue;
+    }
+
     if (timelineEntry.kind === "html-render") {
       nextRows.push({
         kind: "html-render",
@@ -3023,6 +3046,15 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
           (image, index) =>
             image.path === bv.images[index]?.path && image.pending === bv.images[index]?.pending,
         )
+      );
+    }
+
+    case "paper-proposal": {
+      const bp = b as typeof a;
+      return (
+        a.createdAt === bp.createdAt &&
+        a.paperProposal.cwd === bp.paperProposal.cwd &&
+        a.paperProposal.proposalId === bp.paperProposal.proposalId
       );
     }
 

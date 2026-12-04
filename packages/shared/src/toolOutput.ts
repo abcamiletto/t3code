@@ -1,6 +1,7 @@
 import {
   isProviderSendTurnSupportedImageMimeType,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
+  type PaperProposalReference,
 } from "@t3tools/contracts";
 import * as Predicate from "effect/Predicate";
 
@@ -52,6 +53,7 @@ interface CompactToolOutput {
   scheduledTaskId?: string;
   status?: "rolled_back";
   htmlRender?: HtmlRenderReference;
+  paperProposal?: PaperProposalReference;
   [MCP_APP_OUTPUT_KEY]?: McpAppReference;
   thread?: { threadId: string; title?: string; link?: string };
   threads?: Array<{ threadId?: string; status?: "rolled_back" }>;
@@ -194,6 +196,10 @@ export function compactDynamicToolOutput(
     }
     const htmlRender = readHtmlRenderReference(data.htmlRender);
     if (htmlRender !== undefined) output.htmlRender = htmlRender;
+    const paper = Predicate.isObject(data.paperProposal) ? data.paperProposal : undefined;
+    const proposalId = boundedId(paper?.proposalId);
+    if (paper && proposalId && typeof paper.cwd === "string" && paper.cwd.length <= 4096)
+      output.paperProposal = { cwd: paper.cwd, proposalId };
     const mcpApp = readMcpAppReference(data[MCP_APP_OUTPUT_KEY]);
     if (mcpApp !== undefined) output[MCP_APP_OUTPUT_KEY] = mcpApp;
     const thread = Predicate.isObject(data.thread) ? data.thread : undefined;
@@ -260,6 +266,21 @@ export function compactDynamicToolOutput(
 
 // OpenCode 2 Code Mode reports a script's nested T3 tool calls as one item with the script's result.
 const OPENCODE_CODE_MODE_TOOL_NAME = "execute";
+
+/** The proposal a completed `paper_propose_edits` call made, shown where the call is. */
+export function paperProposalFromToolItem(item: {
+  readonly toolName: string | null | undefined;
+  readonly output?: unknown;
+}): PaperProposalReference | undefined {
+  if (
+    item.toolName !== OPENCODE_CODE_MODE_TOOL_NAME &&
+    resolveT3McpToolId(item.toolName) !== "paper_propose_edits"
+  ) {
+    return undefined;
+  }
+  const output = compactDynamicToolOutput(item.output);
+  return output?.isError ? undefined : output?.paperProposal;
+}
 
 export function htmlRenderFromToolItem(item: {
   readonly toolName: string | null | undefined;

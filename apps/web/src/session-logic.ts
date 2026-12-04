@@ -10,6 +10,7 @@ import {
   type OrchestrationV2ProjectedTurnItem,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2TurnItem,
+  type PaperProposalReference,
   type RunId,
   type ToolActivitySurface,
   type ToolActivityIcon,
@@ -27,6 +28,7 @@ import {
   htmlRenderFromToolItem,
   mcpAppFromToolItem,
   sentMessageFromToolItem,
+  paperProposalFromToolItem,
 } from "@t3tools/shared/toolOutput";
 import {
   contextCompactionLabel,
@@ -136,6 +138,13 @@ export type TimelineEntry = (
       readonly createdAt: string;
       readonly runId: RunId | null;
       readonly text: string;
+    }
+  | {
+      readonly id: string;
+      readonly kind: "paper-proposal";
+      readonly createdAt: string;
+      readonly runId: RunId | null;
+      readonly paperProposal: PaperProposalReference;
     }
   | {
       readonly id: string;
@@ -727,6 +736,22 @@ export function deriveTimelineEntriesFromVisibleTurnItems(
         createdAt,
         historyOrdinal: item.ordinal,
         proposedPlan,
+        ...attemptMetadata,
+      });
+      continue;
+    }
+
+    const paperProposal =
+      item.type === "dynamic_tool" && item.status === "completed"
+        ? paperProposalFromToolItem(item)
+        : undefined;
+    if (paperProposal !== undefined) {
+      entries.push({
+        id: item.id,
+        kind: "paper-proposal",
+        createdAt,
+        runId: item.runId,
+        paperProposal,
         ...attemptMetadata,
       });
       continue;
