@@ -1,5 +1,13 @@
 import * as NodeModule from "node:module";
 
+import { vi } from "vite-plus/test";
+
+vi.mock("@t3tools/shared/forkIdentity", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@t3tools/shared/forkIdentity")>();
+  return { forkIdentity: { ...original.forkIdentity, autoUpdatesEnabled: true } };
+});
+
+import { forkIdentity } from "@t3tools/shared/forkIdentity";
 import { assert, describe, it } from "@effect/vitest";
 import { DESKTOP_UPDATE_RESTART_MARKER_FILE, DesktopUpdateStateSchema } from "@t3tools/contracts";
 import { computeReleaseNotes } from "electron-updater/out/providers/GitHubProvider.js";
@@ -91,6 +99,35 @@ const nextPublishedState = (emit: () => void) =>
   });
 
 describe("DesktopUpdates", () => {
+  it.effect("disables fork updates despite an update feed and mock update settings", () => {
+    const harness = makeHarness();
+    forkIdentity.autoUpdatesEnabled = false;
+    return Effect.gen(function* () {
+      const updates = yield* DesktopUpdates.DesktopUpdates;
+      yield* updates.configure;
+      const state = yield* updates.getState;
+      assert.equal(state.enabled, false);
+      assert.equal(state.status, "disabled");
+      assert.deepEqual(
+        yield* updates.disabledReason,
+        Option.some("Automatic updates are disabled for PaperWrite."),
+      );
+      yield* updates.check("manual");
+      yield* updates.download;
+      assert.equal(harness.checkCount(), 0);
+      assert.equal(harness.downloadCount(), 0);
+      assert.equal(harness.listenerCount(), 0);
+    }).pipe(
+      Effect.scoped,
+      Effect.provide(harness.layer),
+      Effect.ensuring(
+        Effect.sync(() => {
+          forkIdentity.autoUpdatesEnabled = true;
+        }),
+      ),
+    );
+  });
+
   it.effect("updates Linux .deb installs and leaves other non-AppImage installs off", () =>
     Effect.gen(function* () {
       const linuxState = (packageType: string | undefined) =>

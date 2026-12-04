@@ -18,6 +18,7 @@ import {
   hydratePosixHome,
   refreshPathFromLoginShell,
   refreshWindowsPath,
+  resolveBaseDir,
 } from "./os-jank.ts";
 
 vi.mock("node:child_process", { spy: true });
@@ -335,3 +336,14 @@ effectIt.effect("adds a directory an installer wrote to the registry after launc
     assert.deepEqual(env, { PATH: `C:\\Tools;C:\\Windows;${installed}` });
   }),
 );
+for (const raw of [undefined, "", "  "]) {
+  effectIt.effect(`uses the fork home for an unset base directory (${String(raw)})`, () =>
+    Effect.gen(function* () {
+      assert.equal(yield* resolveBaseDir(raw), "/Users/alice/.t3-paper");
+      assert.equal(yield* resolveBaseDir("~/custom"), "/Users/alice/custom");
+    }).pipe(
+      Effect.provide(NodeServices.layer),
+      Effect.provideService(HostProcess.HomeDirectory, "/Users/alice"),
+    ),
+  );
+}
